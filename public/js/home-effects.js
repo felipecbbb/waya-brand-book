@@ -23,37 +23,9 @@
   function init() {
     var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    /* ---------- Reseñas: duplica cada fila para el bucle infinito ---------- */
-    if (!reduce) {
-      document.querySelectorAll('.reviews-track').forEach(function (track) {
-        if (track.dataset.looped) return;
-        track.dataset.looped = '1';
-        var originals = Array.prototype.slice.call(track.children);
-        var addSet = function () {
-          originals.forEach(function (card) {
-            var clone = card.cloneNode(true);
-            clone.setAttribute('aria-hidden', 'true');
-            track.appendChild(clone);
-          });
-        };
-        // Un "juego" debe cubrir la pantalla; luego se duplica entero (el CSS mueve -50%)
-        var guard = 0;
-        while (track.scrollWidth < window.innerWidth + 200 && guard++ < 6) addSet();
-        var setWidth = track.scrollWidth;
-        Array.prototype.slice.call(track.children).forEach(function (card) {
-          var clone = card.cloneNode(true);
-          clone.setAttribute('aria-hidden', 'true');
-          track.appendChild(clone);
-        });
-        // Velocidad constante (~35 px/s) sea cual sea el ancho
-        var rev = track.parentNode.classList.contains('reviews-row--reverse');
-        track.style.animationDuration = Math.round(setWidth / (rev ? 30 : 35)) + 's';
-      });
-    }
-
     /* ---------- Reveals ---------- */
     var targets = document.querySelectorAll(
-      '.service-card-home, .bono-v2-card, .niveles-level-item, ' +
+      '.service-card-home, .review-card, .bono-v2-card, .niveles-level-item, ' +
       '.home-surfcamp-inner, .blog-cta-home, .home-carousel-card, .home-about-brand, .home-about-content'
     );
 

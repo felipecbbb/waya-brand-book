@@ -346,63 +346,41 @@ body { counter-reset: waya-sec; }
 /* ============================================================
    7. REVIEWS — grid denso, cards planas, rol mono
    ============================================================ */
-/* Carrusel infinito: 2 filas en sentidos opuestos (las copias las crea home-effects.js) */
-.reviews-marquee {
-  display: flex; flex-direction: column; gap: 22px;
-  margin-top: clamp(1.8rem, 3.4vw, 2.8rem);
-  overflow: hidden;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent);
-          mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent);
+.reviews-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: clamp(0.9rem, 1.6vw, 1.2rem);
+  margin-top: clamp(1.6rem, 3vw, 2.4rem);
 }
-.reviews-row { overflow: hidden; }
-.reviews-track {
-  display: flex; width: max-content;
-  animation: reviews-scroll 70s linear infinite;
-}
-.reviews-row--reverse .reviews-track { animation-direction: reverse; animation-duration: 80s; }
-.reviews-marquee:hover .reviews-track { animation-play-state: paused; }
-@keyframes reviews-scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-
 .review-card {
   position: relative;
-  flex: 0 0 auto;
-  width: 380px;
-  margin-right: 22px; /* margen, no gap: así el -50% cuadra exacto */
   background: #fff;
   border: 1px solid var(--h-line);
-  border-radius: 18px;
-  padding: 1.6rem 1.6rem 1.4rem;
-  box-shadow: 0 1px 2px rgba(0,0,0,0.03);
-  display: flex; flex-direction: column;
-  transition: border-color 0.3s ease, box-shadow 0.3s ease;
+  border-radius: 16px;
+  padding: 1.7rem 1.5rem 1.4rem;
+  box-shadow: none;
+  transition: border-color 0.3s ease, transform 0.3s ease;
+  display: flex;
+  flex-direction: column;
 }
-.review-card:hover { transform: none; border-color: #cfcfca; box-shadow: 0 8px 24px rgba(0,0,0,0.06); }
-.review-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
-.review-stars { display: inline-block; color: #F5A623; font-size: 1rem; letter-spacing: 2px; line-height: 1; margin: 0; }
-.review-g { width: 20px; height: 20px; flex: 0 0 auto; }
-.reviews-marquee .review-text { font-size: 0.95rem; line-height: 1.65; color: #333; font-style: normal; flex: 1; margin: 0 0 1.6rem; }
+.review-card:hover { transform: translateY(-4px); border-color: var(--h-ink); }
+.review-stars { display: flex; gap: 2px; color: var(--h-yellow); margin-bottom: 0.8rem; }
+.review-stars svg { width: 16px; height: 16px; }
+.review-text { font-size: 0.98rem; line-height: 1.55; color: #333; flex: 1; margin-bottom: 1.2rem; }
 .review-footer { display: flex; align-items: center; gap: 0.75rem; }
 .review-avatar {
-  width: 40px; height: 40px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, #FDD802, #C9A400);
+  width: 42px; height: 42px;
+  border-radius: 10px;
+  background: var(--h-yellow);
   color: var(--h-ink);
-  font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 1rem;
+  font-family: 'Outfit', sans-serif;
+  font-weight: 800;
+  font-size: 1.1rem;
   display: flex; align-items: center; justify-content: center;
   flex: 0 0 auto;
 }
-.reviews-marquee .review-footer .review-author { font-family: 'Outfit', sans-serif; font-weight: 600; color: var(--h-ink); font-size: 0.92rem; margin: 0; }
-.reviews-marquee .review-footer .review-role { font-family: 'Inter', sans-serif; font-weight: 400; color: #9a9a9a; font-size: 0.75rem; letter-spacing: 0; text-transform: none; }
-
-@media (max-width: 768px) {
-  .reviews-marquee { gap: 14px; }
-  .review-card { width: 290px; margin-right: 14px; padding: 1.3rem 1.25rem 1.2rem; }
-  .reviews-marquee .review-text { font-size: 0.9rem; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .reviews-track { animation: none; }
-  .reviews-row { overflow-x: auto; }
-}
+.review-author { font-family: 'Outfit', sans-serif; font-weight: 700; color: var(--h-ink); font-size: 0.96rem; margin: 0; }
+.review-role { font-family: var(--h-mono); font-weight: 400; color: var(--h-muted); font-size: 0.72rem; letter-spacing: 0.04em; text-transform: uppercase; }
 .google-rating-badge {
   display: inline-flex; align-items: center; gap: 0.5rem;
   margin-top: 1rem;
