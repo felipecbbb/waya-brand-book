@@ -924,30 +924,58 @@ a.admin-nav-item.active .nav-icon {
   color: var(--color-navy);
 }
 
-.admin-modal .trip-form,
-.bk-panel .trip-form {
-  gap: 12px;
-}
 
-/* Select style (missing in global CSS) */
+
+/* ---- .trip-form: formularios de los modales ----
+   La base venía de la hoja de estilos de Entre Olas (style.css), que el panel
+   de Waya NO carga: sin esto, las etiquetas salían en línea con campos
+   diminutos sin estilo (alojamiento, pedidos, reservas, bonos, pagos…).
+   Mismo aspecto que .act-form-label / .act-form-input del resto del panel. */
+.trip-form { display: block; }
+.trip-form > :first-child { margin-top: 0 !important; }
+.trip-form > label,
+.trip-form label:not(.al-check):not(.cp-contract-accept) {
+  display: block;
+  font-family: 'Outfit', sans-serif;
+  font-size: .78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .3px;
+  color: var(--color-navy, #1a1a1a);
+  margin: 14px 0 6px;
+}
+.trip-form label:not(.al-check) > input,
+.trip-form label:not(.al-check) > select,
+.trip-form label:not(.al-check) > textarea { margin-top: 6px; }
+.trip-form input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.trip-form textarea,
 .trip-form select {
+  display: block;
   width: 100%;
-  border: 1px solid #b8af9a;
-  border-radius: 12px;
-  padding: 11px 12px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-line, #e5e7eb);
+  border-radius: 8px;
+  padding: 10px 14px;
   font-family: 'Inter', sans-serif;
-  font-size: .95rem;
-  color: #111719;
+  font-size: .9rem;
+  line-height: 1.4;
+  color: var(--color-navy, #1a1a1a);
   background: #fff;
   outline: none;
-  cursor: pointer;
-  appearance: auto;
+  transition: border-color .15s, box-shadow .15s;
 }
-
+.trip-form textarea { resize: vertical; min-height: 72px; }
+.trip-form input:disabled, .trip-form select:disabled, .trip-form textarea:disabled { background: #f6f6f4; color: #6b7280; cursor: default; }
+.trip-form select { cursor: pointer; appearance: auto; }
+.trip-form input:focus,
+.trip-form textarea:focus,
 .trip-form select:focus {
-  border-color: var(--color-red);
-  box-shadow: 0 0 0 3px rgba(255,204,1,.25);
+  border-color: #1a1a1a;
+  box-shadow: 0 0 0 3px rgba(253, 216, 2, .35);
 }
+.trip-form input::placeholder,
+.trip-form textarea::placeholder { color: #9ca3af; font-family: 'Inter', sans-serif; }
+.trip-form > .btn, .trip-form > button[type="submit"] { margin-top: 18px; }
 
 /* ---- Toast ---- */
 .admin-toast-container {
@@ -9136,3 +9164,46 @@ select.inv-cell { cursor: pointer; }
   .al-person select { max-width: 100%; width: 100%; }
 }
 
+
+/* Editor de alojamiento (componentes nativos del panel) */
+.al-editor .act-form-field { margin-bottom: 0; }
+.al-editor .al-textarea { resize: vertical; min-height: 64px; font-family: 'Inter', sans-serif; line-height: 1.45; }
+.al-hint { display: block; margin-top: 5px; font-size: .72rem; color: var(--color-muted); }
+.al-room-card { position: relative; background: var(--color-paper, #fff); border: 1px solid var(--color-line); border-radius: 12px; padding: 14px 14px 14px; margin-bottom: 10px; }
+.al-room-card .cli-form-row { margin-bottom: 12px; padding-right: 30px; }
+.al-room-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; }
+.al-photos > p { grid-column: 1 / -1; }
+.al-editor .al-check { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; font-size: .9rem; color: var(--color-navy); cursor: pointer; text-transform: none; font-weight: 400; letter-spacing: 0; font-family: 'Inter', sans-serif; }
+.al-editor .al-check input { width: 18px; height: 18px; margin-top: 2px; flex-shrink: 0; accent-color: #1a1a1a; }
+.al-editor .al-check + .al-check { border-top: 1px solid var(--color-line); }
+.al-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; margin: 10px 0 12px; }
+.al-photo { position: relative; aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: #eee; }
+.al-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.al-photo-cover { position: absolute; left: 6px; bottom: 6px; font-size: .62rem; font-weight: 700; text-transform: uppercase; background: #FDD802; color: #1a1a1a; padding: 2px 6px; border-radius: 6px; }
+.al-photo-del, .al-photo-first { position: absolute; top: 6px; width: 24px; height: 24px; border-radius: 50%; border: 0; background: rgba(26,26,26,.75); color: #fff; cursor: pointer; font-size: .7rem; line-height: 24px; padding: 0; }
+.al-photo-del { right: 6px; }
+.al-photo-first { left: 6px; }
+.al-photo-add { cursor: pointer; display: flex; justify-content: center; width: 100%; }
+.al-editor-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.al-editor-foot .btn.red { margin-left: auto; }
+.al-tag--stay { background: #FDD802 !important; color: #1a1a1a !important; }
+.al-cat-img { width: calc(100% + 40px); margin: -18px -20px 12px; aspect-ratio: 16 / 9; object-fit: cover; display: block; border-radius: 14px 14px 0 0; }
+@media (max-width: 640px) {
+  .al-editor .cli-form-row { grid-template-columns: 1fr; }
+}
+
+/* Waya Surf Camp → Solicitudes */
+.es-list { display: flex; flex-direction: column; }
+.es-req-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+.es-req-head > div { display: flex; flex-direction: column; gap: 2px; }
+.es-req-name { font-family: 'Outfit', sans-serif; font-size: 1.05rem; }
+.es-badge { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; padding: 4px 10px; border-radius: 20px; white-space: nowrap; }
+.es-badge--pendiente { background: #fef3c7; color: #92400e; }
+.es-badge--confirmada { background: #dcfce7; color: #166534; }
+.es-badge--descartada { background: #f3f4f6; color: #6b7280; }
+.es-req--descartada { opacity: .7; }
+.es-req-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px 18px; font-size: .88rem; }
+.es-req-grid > div { display: flex; flex-direction: column; gap: 2px; }
+.es-k { font-size: .66rem; text-transform: uppercase; letter-spacing: .06em; color: var(--color-muted); font-weight: 700; }
+.es-notes { margin: 12px 0 0; padding: 10px 12px; background: var(--color-bg); border-radius: 10px; font-size: .88rem; color: var(--color-navy); }
+.es-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }

@@ -110,6 +110,15 @@ body {
   backdrop-filter: none;
 }
 
+/* Integrada sobre un fondo claro: transparente, texto oscuro (sin franja) */
+.header.overlay-light {
+  background: transparent;
+  border-bottom-color: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
 /* Scrim sutil arriba para legibilidad del texto claro sobre heroes brillantes */
 .header.overlay::before {
   content: '';

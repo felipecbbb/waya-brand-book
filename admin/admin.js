@@ -26,6 +26,7 @@ import { renderPapelera } from './sections/papelera.js';
 import { renderNoticias } from './sections/noticias.js';
 import { renderAlojamientos } from './sections/alojamientos.js';
 import { renderListaEspera } from './sections/lista-espera.js';
+import { renderEstancias } from './sections/estancias.js';
 
 // DOM refs
 const loginView = document.getElementById('login-view');
@@ -77,6 +78,7 @@ register('papelera', renderPapelera);
 register('noticias', renderNoticias);
 register('alojamientos', renderAlojamientos);
 register('lista-espera', renderListaEspera);
+register('estancias', renderEstancias);
 
 // ---- Login form ----
 loginForm.addEventListener('submit', async (e) => {

@@ -32,15 +32,22 @@
     /* Optional: underline or color */
 }
 
-/* Overlay (header sobre el hero): el pill sigue siendo claro,
-   así que el texto debe ir OSCURO para que se lea (antes iba blanco → invisible). */
+/* Overlay (cabecera integrada sobre una foto): píldora de cristal y texto blanco */
+.header.overlay .language-selector {
+    background: rgba(255, 255, 255, 0.14);
+    border-color: rgba(255, 255, 255, 0.35);
+}
 .header.overlay .language-selector .lang-btn,
 .header.overlay .lang-btn {
-    color: var(--color-dark) !important;
+    color: #fff !important;
 }
 .header.overlay .language-selector .lang-separator,
 .header.overlay .lang-separator {
-    color: rgba(0, 0, 0, 0.4) !important;
+    color: rgba(255, 255, 255, 0.55) !important;
+}
+/* Integrada sobre fondo claro: píldora casi invisible */
+.header.overlay-light .language-selector {
+    background: rgba(255, 255, 255, 0.55);
 }
 
 /* Mobile Menu Adjustments */

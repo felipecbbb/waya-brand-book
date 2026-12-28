@@ -153,25 +153,77 @@ function initNavigation() {
   const mobileToggle = document.querySelector('.mobile-toggle');
   const navMenu = document.querySelector('.nav-menu');
 
-  // ¿La página tiene un hero arriba? Solo entonces el header arranca en modo
-  // "overlay" (transparente, texto claro). En páginas de fondo blanco
-  // (mi-cuenta, carrito, checkout...) el header es SÓLIDO siempre → visible.
-  const hasHero = !!document.querySelector(
-    '.hero, .hero-video, .hero-slideshow, .hero-bg, .res-hero, .internal-page-hero, [data-hero]'
-  );
+  // ¿Qué hay justo debajo de la cabecera al cargar? Antes era una lista fija
+  // de clases de hero y casi ninguna página nueva estaba en ella: la cabecera
+  // salía como una franja gris translúcida encima de la foto. Ahora se mira:
+  //   · foto / fondo oscuro arriba → 'overlay'       (transparente, texto blanco)
+  //   · fondo claro arriba          → 'overlay-light' (transparente, texto oscuro)
+  //   · contenido que empieza debajo de la cabecera → sólida, como siempre
+  // Al hacer scroll vuelve la barra compacta que te acompaña.
   const THRESHOLD = 60;
+  let topMode = null;   // 'overlay' | 'overlay-light' | null
+
+  const luminancia = (rgb) => {
+    const m = String(rgb).match(/[\d.]+/g);
+    if (!m || (m.length > 3 && Number(m[3]) === 0)) return null;   // transparente
+    const [r, g, b] = m.map(Number);
+    return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  };
+  const detectarFondo = () => {
+    if (!header) return null;
+    const alto = header.offsetHeight || 90;
+    // Primer elemento de la página (fuera de la cabecera) bajo su centro
+    const bajo = document.elementsFromPoint(window.innerWidth / 2, Math.min(alto + 4, window.innerHeight - 1))
+      .find(el => !header.contains(el) && el !== document.documentElement && el !== document.body);
+    if (!bajo) return null;
+    // Sube hasta la sección que lo contiene
+    let sec = bajo;
+    while (sec.parentElement && sec.parentElement !== document.body && sec.parentElement.tagName !== 'MAIN'
+           && !/^(SECTION|HEADER)$/.test(sec.tagName)) sec = sec.parentElement;
+    // Si la sección empieza por debajo de la cabecera, no hay nada que integrar
+    if (sec.getBoundingClientRect().top > 2) return null;
+    // La señal más fiable: el color del título del hero. Si el diseño puso el
+    // título en blanco es que va sobre algo oscuro (y al revés).
+    const titulo = sec.querySelector('h1, h2, .hero-title');
+    const lt = titulo ? luminancia(getComputedStyle(titulo).color) : null;
+    if (lt != null) return lt > 0.6 ? 'overlay' : 'overlay-light';
+    // ¿Foto o vídeo de fondo en la sección o en sus primeros hijos?
+    const conImagen = [sec, ...sec.querySelectorAll(':scope > *, :scope > * > *')].some(el => {
+      const cs = getComputedStyle(el);
+      if (cs.backgroundImage && cs.backgroundImage.includes('url(')) return true;
+      if (/^(IMG|VIDEO|PICTURE)$/.test(el.tagName)) {
+        const r = el.getBoundingClientRect();
+        return r.top <= alto && r.width >= window.innerWidth * 0.5;
+      }
+      return false;
+    });
+    if (conImagen) return 'overlay';
+    // Color de fondo: el primero no transparente subiendo desde lo que hay debajo
+    for (let el = bajo; el && el !== document.documentElement; el = el.parentElement) {
+      const l = luminancia(getComputedStyle(el).backgroundColor);
+      if (l != null) return l < 0.45 ? 'overlay' : 'overlay-light';
+    }
+    return 'overlay-light';
+  };
 
   const updateHeaderState = () => {
     if (!header) return;
     const scrolled = window.scrollY > THRESHOLD;
     header.classList.toggle('scrolled', scrolled);
-    header.classList.toggle('overlay', hasHero && !scrolled);
+    header.classList.toggle('overlay', topMode === 'overlay' && !scrolled);
+    header.classList.toggle('overlay-light', topMode === 'overlay-light' && !scrolled);
   };
+
+  // Se decide arriba del todo; si se recarga a media página, se toma al volver arriba.
+  const decidir = () => { if (window.scrollY <= THRESHOLD) { topMode = detectarFondo(); updateHeaderState(); } };
 
   // Sticky Header
   if (header) {
-    updateHeaderState();
-    window.addEventListener('scroll', updateHeaderState, { passive: true });
+    decidir();
+    // Las imágenes y el contenido dinámico (camps, tienda…) llegan un poco después.
+    window.addEventListener('load', decidir, { once: true });
+    setTimeout(decidir, 600);
+    window.addEventListener('scroll', () => { if (topMode === null && window.scrollY <= THRESHOLD) decidir(); else updateHeaderState(); }, { passive: true });
   }
 
   // Marca el enlace del nav correspondiente a la página actual (subrayado activo)

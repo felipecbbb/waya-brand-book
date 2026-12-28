@@ -15,6 +15,7 @@
    ============================================================ */
 import { supabase } from '/lib/supabase.js';
 import { showToast, openModal, closeModal, formatDate } from '../modules/ui.js';
+import { resizeImage, uploadAll } from '../modules/images.js';
 
 const esc = (s) => s == null ? '' : String(s)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -296,7 +297,7 @@ export async function renderAlojamientos(container) {
       const room = roomById[btn.dataset.room];
       openModal('Persona sin reserva', `
         <div class="trip-form">
-          <p style="font-size:.85rem;color:var(--color-muted);margin:0 0 8px">Monitores, staff o alguien que aún no tiene reserva. Ocupa una cama de <strong>${esc(room.acc.name)} · ${esc(room.name)}</strong> durante el camp.</p>
+          <p style="font-size:.85rem;color:var(--color-muted);margin:0">Monitores, staff o alguien que aún no tiene reserva. Ocupa una cama de <strong>${esc(room.acc.name)} · ${esc(room.name)}</strong> durante el camp.</p>
           <label>Nombre</label><input type="text" id="al-guest-name" placeholder="Ej.: Monitor — Lucas" />
           <label>Nota (opcional)</label><input type="text" id="al-guest-note" />
           <button class="btn red" id="al-guest-save" style="margin-top:12px">Añadir</button>
@@ -324,12 +325,13 @@ export async function renderAlojamientos(container) {
       </div>
       ${accs.length ? `<div class="al-cat-grid">${accs.map(a => `
         <div class="al-card al-cat ${a.active ? '' : 'off'}">
+          ${(a.photos?.[0] || a.image_url) ? `<img class="al-cat-img" src="${esc(a.photos?.[0] || a.image_url)}" alt="">` : ''}
           <div class="al-card-head">
-            <h3>${esc(a.name)} ${a.active ? '' : '<small class="al-tag">desactivado</small>'}</h3>
+            <h3>${esc(a.name)} ${a.active ? '' : '<small class="al-tag">desactivado</small>'}${a.stay_offer ? ' <small class="al-tag al-tag--stay">Waya Surf Camp</small>' : ''}</h3>
             <span class="al-muted">${esc(KIND_LABELS[a.kind] || a.kind)}${a.location ? ' · ' + esc(a.location) : ''}</span>
           </div>
           <ul class="al-cat-rooms">
-            ${a.rooms.map(r => `<li class="${r.active ? '' : 'off'}"><span>${esc(r.name)}</span><span>${r.beds} cama${r.beds === 1 ? '' : 's'}${r.room_type === 'privada' ? ' · privada' : ''}${supLabel(r.price_supplement) ? ' · ' + supLabel(r.price_supplement) : ''}</span></li>`).join('') || '<li class="al-muted">Sin habitaciones</li>'}
+            ${a.rooms.map(r => `<li class="${r.active ? '' : 'off'}"><span>${esc(r.name)}</span><span>${r.beds} plaza${r.beds === 1 ? '' : 's'}${r.room_type === 'privada' ? ' · privada' : ''}${r.price_per_night != null ? ` · ${Number(r.price_per_night).toLocaleString('es-ES')} €/noche` : ''}${supLabel(r.price_supplement) ? ' · ' + supLabel(r.price_supplement) : ''}</span></li>`).join('') || '<li class="al-muted">Sin habitaciones</li>'}
           </ul>
           <div class="al-cat-foot">
             <strong>${a.rooms.filter(r => r.active).reduce((s, r) => s + r.beds, 0)} camas</strong>
@@ -349,57 +351,119 @@ export async function renderAlojamientos(container) {
     return `${n > 0 ? '+' : '−'}${Math.abs(n).toLocaleString('es-ES')} €/persona`;
   };
 
+  // Sube una foto al Storage (mismo bucket que productos y camps) y devuelve su URL.
+  async function subirFoto(file, nombre) {
+    const opt = await resizeImage(file);
+    const slug = (nombre || 'alojamiento').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/gi, '-').toLowerCase() || 'alojamiento';
+    const path = `alojamientos/${slug}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+    const { data, error } = await supabase.storage.from('activity-photos').upload(path, opt, { cacheControl: '3600', upsert: false });
+    if (error) throw error;
+    return supabase.storage.from('activity-photos').getPublicUrl(data.path).data.publicUrl;
+  }
+
   function openAccEditor(acc) {
     const isNew = !acc;
-    const a = acc || { name: '', kind: 'casa', location: '', description: '', notes: '', image_url: '', i18n: {}, active: true, rooms: [] };
-    const tr = (l) => esc(a.i18n?.[l]?.description || '');
-    let tmpSeq = 0;
+    const a = acc || { name: '', kind: 'casa', location: '', description: '', notes: '', photos: [], i18n: {}, active: true, stay_offer: true, rooms: [] };
+    let fotos = [...(a.photos || [])];
+    if (!fotos.length && a.image_url) fotos = [a.image_url];
+    const trd = (l) => esc(a.i18n?.[l]?.description || '');
+    const field = (label, html, hint = '') => `<div class="act-form-field"><label class="act-form-label">${label}</label>${html}${hint ? `<small class="al-hint">${hint}</small>` : ''}</div>`;
+
     const roomRow = (r) => `
-      <div class="al-room-row" data-id="${r.id || ''}" data-tmp="${r.id ? '' : 't' + (tmpSeq++)}">
-        <input type="text" class="act-form-input al-r-name" placeholder="Nombre (Dormitorio 1, Bungalow 2…)" value="${esc(r.name || '')}" />
-        <input type="number" class="act-form-input al-r-beds" min="1" max="200" placeholder="Camas" value="${esc(r.beds || '')}" />
-        <select class="act-form-input al-r-type">
-          <option value="compartida" ${r.room_type !== 'privada' ? 'selected' : ''}>Compartida</option>
-          <option value="privada" ${r.room_type === 'privada' ? 'selected' : ''}>Privada</option>
-        </select>
-        <input type="number" class="act-form-input al-r-sup" step="1" placeholder="± € por persona" title="Suplemento por persona sobre el precio del camp. En negativo si es más barata (p. ej. carpa: -80)." value="${Number(r.price_supplement) ? esc(r.price_supplement) : ''}" />
-        <button type="button" class="al-r-del" title="Quitar habitación">✕</button>
+      <div class="al-room-card" data-id="${r.id || ''}">
+        <button type="button" class="ncl-fam-remove al-r-del" title="Quitar habitación">✕</button>
+        <div class="cli-form-row" style="grid-template-columns:1fr">
+          ${field('Nombre', `<input type="text" class="act-form-input al-r-name" placeholder="Privada individual, Dormitorio 1, Bungalow 2…" value="${esc(r.name || '')}">`)}
+        </div>
+        <div class="al-room-grid">
+          ${field('Capacidad', `<input type="number" class="act-form-input al-r-beds" min="1" max="200" placeholder="Ej: 2" value="${esc(r.beds || '')}">`, 'personas / camas')}
+          ${field('Tipo', `<select class="act-form-input al-r-type">
+              <option value="privada" ${r.room_type === 'privada' || !r.id ? 'selected' : ''}>Privada</option>
+              <option value="compartida" ${r.room_type === 'compartida' && r.id ? 'selected' : ''}>Compartida</option>
+            </select>`)}
+          ${field('€ / noche', `<input type="number" class="act-form-input al-r-night" min="0" step="0.5" placeholder="Ej: 30" value="${r.price_per_night != null ? esc(r.price_per_night) : ''}">`, 'por persona · Waya Surf Camp (vacío = no se ofrece)')}
+          ${field('Suplemento', `<input type="number" class="act-form-input al-r-sup" step="1" placeholder="0" value="${Number(r.price_supplement) ? esc(r.price_supplement) : ''}">`, '± € por persona · surfcamps con fechas')}
+        </div>
       </div>`;
 
     openModal(isNew ? 'Nuevo alojamiento' : 'Editar alojamiento', `
-      <div class="trip-form al-editor">
-        <div class="al-2col">
-          <div><label>Nombre</label><input type="text" id="al-f-name" value="${esc(a.name)}" placeholder="Villa del Puerto" /></div>
-          <div><label>Tipo</label><select id="al-f-kind">${Object.entries(KIND_LABELS).map(([k, v]) => `<option value="${k}" ${a.kind === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+      <div class="ncl-form al-editor">
+        <div class="ncl-card">
+          <h3 class="ncl-card-title">Datos</h3>
+          <div class="cli-form-row">
+            ${field('Nombre*', `<input type="text" class="act-form-input" id="al-f-name" value="${esc(a.name)}" placeholder="Casa de Marisol">`)}
+            ${field('Tipo', `<select class="act-form-input" id="al-f-kind">${Object.entries(KIND_LABELS).map(([k, v]) => `<option value="${k}" ${a.kind === k ? 'selected' : ''}>${v}</option>`).join('')}</select>`)}
+          </div>
+          <div class="cli-form-row" style="grid-template-columns:1fr">
+            ${field('Ubicación', `<input type="text" class="act-form-input" id="al-f-loc" value="${esc(a.location)}" placeholder="Playa del Hombre, Telde">`)}
+          </div>
+          <div class="cli-form-row" style="grid-template-columns:1fr">
+            ${field('Descripción corta', `<textarea class="act-form-input al-textarea" id="al-f-desc" rows="3" placeholder="La ve el cliente en la tarjeta del alojamiento">${esc(a.description)}</textarea>`)}
+          </div>
+          <div class="cli-form-row">
+            ${field('Descripción en inglés', `<textarea class="act-form-input al-textarea" id="al-f-desc-en" rows="3" placeholder="Si se deja vacía, sale en español">${trd('en')}</textarea>`)}
+            ${field('Descripción en alemán', `<textarea class="act-form-input al-textarea" id="al-f-desc-de" rows="3" placeholder="Si se deja vacía, sale en español">${trd('de')}</textarea>`)}
+          </div>
+          <div class="cli-form-row" style="grid-template-columns:1fr">
+            ${field('Notas internas', `<textarea class="act-form-input al-textarea" id="al-f-notes" rows="2" placeholder="Código de la puerta, contacto del dueño… (no lo ve el cliente)">${esc(a.notes)}</textarea>`)}
+          </div>
         </div>
-        <label>Ubicación</label><input type="text" id="al-f-loc" value="${esc(a.location)}" placeholder="Dirección o referencia" />
-        <label>Descripción (la ve el cliente en la página del camp)</label><textarea id="al-f-desc" rows="2">${esc(a.description)}</textarea>
-        <div class="al-2col">
-          <div><label>Descripción en inglés</label><textarea id="al-f-desc-en" rows="2" placeholder="Si se deja vacío, sale en español">${tr('en')}</textarea></div>
-          <div><label>Descripción en alemán</label><textarea id="al-f-desc-de" rows="2" placeholder="Si se deja vacío, sale en español">${tr('de')}</textarea></div>
-        </div>
-        <label>Foto (URL)</label><input type="url" id="al-f-img" value="${esc(a.image_url || '')}" placeholder="https://… (opcional: se muestra en la página del camp)" />
-        <label>Notas internas</label><textarea id="al-f-notes" rows="2" placeholder="Código de la puerta, contacto del dueño…">${esc(a.notes)}</textarea>
-        <label class="al-check"><input type="checkbox" id="al-f-active" ${a.active ? 'checked' : ''}> Activo (se puede ofrecer en los camps)</label>
 
-        <div class="al-rooms-editor">
-          <div class="al-rooms-editor-head"><strong>Habitaciones</strong><span class="al-muted">Una fila por habitación, bungalow o carpa. El último campo cambia el precio por persona: +120 una privada, -80 una carpa, vacío = precio del camp.</span></div>
-          <div id="al-room-rows">${a.rooms.map(roomRow).join('')}</div>
-          <button type="button" class="btn line" id="al-room-add">+ Añadir habitación</button>
+        <div class="ncl-card">
+          <div class="ncl-card-title-row"><h3 class="ncl-card-title">Fotos</h3><span class="ncl-card-hint">La primera es la portada</span></div>
+          <div class="al-photos" id="al-photos"></div>
+          <label class="btn ghost ncl-add-fam al-photo-add">+ Subir fotos<input type="file" id="al-f-files" accept="image/*" multiple hidden></label>
+        </div>
+
+        <div class="ncl-card">
+          <h3 class="ncl-card-title">Dónde se ofrece</h3>
+          <label class="al-check"><input type="checkbox" id="al-f-stay" ${a.stay_offer ? 'checked' : ''}><span><strong>Waya Surf Camp</strong> · pack de surf + alojamiento, todo el año (usa el precio por noche)</span></label>
+          <label class="al-check"><input type="checkbox" id="al-f-active" ${a.active ? 'checked' : ''}><span><strong>Activo</strong> · si lo desactivas no se ofrece en ningún sitio</span></label>
+        </div>
+
+        <div class="ncl-card">
+          <div class="ncl-card-title-row"><h3 class="ncl-card-title">Habitaciones</h3><span class="ncl-card-hint">Una por habitación, bungalow o carpa</span></div>
+          <div id="al-room-rows" style="margin-top:10px">${a.rooms.map(roomRow).join('')}</div>
+          <button type="button" class="btn ghost ncl-add-fam" id="al-room-add">+ Añadir habitación</button>
         </div>
 
         <div class="al-editor-foot">
           ${isNew ? '' : '<button type="button" class="btn al-danger" id="al-f-delete">Eliminar alojamiento</button>'}
-          <button class="btn red" id="al-f-save">${isNew ? 'Crear alojamiento' : 'Guardar cambios'}</button>
+          <button type="button" class="btn red" id="al-f-save">${isNew ? 'Crear alojamiento' : 'Guardar cambios'}</button>
         </div>
       </div>`);
 
+    // ---- Fotos ----
+    const photosEl = document.getElementById('al-photos');
+    const pintarFotos = () => {
+      photosEl.innerHTML = fotos.length ? fotos.map((u, i) => `
+        <div class="al-photo">
+          <img src="${esc(u)}" alt="">
+          ${i === 0 ? '<span class="al-photo-cover">Portada</span>' : `<button type="button" class="al-photo-first" data-i="${i}" title="Poner de portada">★</button>`}
+          <button type="button" class="al-photo-del" data-i="${i}" title="Quitar foto">✕</button>
+        </div>`).join('') : '<p class="al-muted" style="margin:0 0 10px">Aún no hay fotos.</p>';
+      photosEl.querySelectorAll('.al-photo-del').forEach(b => b.addEventListener('click', () => { fotos.splice(Number(b.dataset.i), 1); pintarFotos(); }));
+      photosEl.querySelectorAll('.al-photo-first').forEach(b => b.addEventListener('click', () => { const [f] = fotos.splice(Number(b.dataset.i), 1); fotos.unshift(f); pintarFotos(); }));
+    };
+    pintarFotos();
+    document.getElementById('al-f-files').addEventListener('change', async (e) => {
+      const files = [...e.target.files]; e.target.value = '';
+      if (!files.length) return;
+      showToast(`Subiendo ${files.length} foto${files.length > 1 ? 's' : ''}…`, 'info');
+      const urls = await uploadAll(files, (f) => subirFoto(f, document.getElementById('al-f-name').value || a.name));
+      const ok = urls.filter(Boolean);
+      fotos.push(...ok);
+      pintarFotos();
+      showToast(ok.length === files.length ? 'Fotos subidas · recuerda guardar' : `Subidas ${ok.length} de ${files.length}`, ok.length === files.length ? 'success' : 'error');
+    });
+
+    // ---- Habitaciones ----
     const rowsEl = document.getElementById('al-room-rows');
     const wireRow = (row) => row.querySelector('.al-r-del').addEventListener('click', () => {
       if (row.dataset.id && !confirm('¿Quitar esta habitación? Si hay gente asignada en ella, se borran sus asignaciones.')) return;
       row.remove();
     });
-    rowsEl.querySelectorAll('.al-room-row').forEach(wireRow);
+    rowsEl.querySelectorAll('.al-room-card').forEach(wireRow);
     if (isNew) { rowsEl.insertAdjacentHTML('beforeend', roomRow({})); wireRow(rowsEl.lastElementChild); }
     document.getElementById('al-room-add').addEventListener('click', () => {
       rowsEl.insertAdjacentHTML('beforeend', roomRow({}));
@@ -418,16 +482,22 @@ export async function renderAlojamientos(container) {
       const btn = e.currentTarget;
       const name = document.getElementById('al-f-name').value.trim();
       if (!name) { showToast('Ponle un nombre', 'error'); return; }
-      const rows = [...rowsEl.querySelectorAll('.al-room-row')].map((row, i) => ({
+      const num = (v) => v === '' || v == null ? null : Number(v);
+      const rows = [...rowsEl.querySelectorAll('.al-room-card')].map((row, i) => ({
         id: row.dataset.id || null,
         name: row.querySelector('.al-r-name').value.trim(),
         beds: parseInt(row.querySelector('.al-r-beds').value, 10),
         room_type: row.querySelector('.al-r-type').value,
-        price_supplement: Number(row.querySelector('.al-r-sup')?.value) || 0,
+        price_per_night: num(row.querySelector('.al-r-night').value),
+        price_supplement: Number(row.querySelector('.al-r-sup').value) || 0,
         sort_order: i + 1,
       })).filter(r => r.name || r.beds);
       const bad = rows.find(r => !r.name || !Number.isInteger(r.beds) || r.beds < 1);
-      if (bad) { showToast('Cada habitación necesita nombre y al menos 1 cama', 'error'); return; }
+      if (bad) { showToast('Cada habitación necesita nombre y capacidad (mínimo 1)', 'error'); return; }
+      const stay = document.getElementById('al-f-stay').checked;
+      if (stay && !rows.some(r => r.price_per_night != null)) {
+        showToast('Para ofrecerlo en Waya Surf Camp pon el precio por noche de al menos una habitación', 'error'); return;
+      }
 
       btn.disabled = true; btn.textContent = 'Guardando…';
       try {
@@ -435,13 +505,15 @@ export async function renderAlojamientos(container) {
           name, kind: document.getElementById('al-f-kind').value,
           location: document.getElementById('al-f-loc').value.trim() || null,
           description: document.getElementById('al-f-desc').value.trim() || null,
-          image_url: document.getElementById('al-f-img').value.trim() || null,
+          notes: document.getElementById('al-f-notes').value.trim() || null,
+          photos: fotos,
+          image_url: fotos[0] || null,
           i18n: {
             ...(a.i18n || {}),
             en: { ...(a.i18n?.en || {}), description: document.getElementById('al-f-desc-en').value.trim() },
             de: { ...(a.i18n?.de || {}), description: document.getElementById('al-f-desc-de').value.trim() },
           },
-          notes: document.getElementById('al-f-notes').value.trim() || null,
+          stay_offer: stay,
           active: document.getElementById('al-f-active').checked,
           updated_at: new Date().toISOString(),
         };
@@ -455,19 +527,18 @@ export async function renderAlojamientos(container) {
           const { error } = await supabase.from('accommodations').update(payload).eq('id', accId);
           if (error) throw error;
         }
-        // Habitaciones: borrar las quitadas, actualizar las que siguen, crear las nuevas
         const keep = new Set(rows.filter(r => r.id).map(r => r.id));
         const removed = (a.rooms || []).filter(r => !keep.has(r.id)).map(r => r.id);
         if (removed.length) {
           const { error } = await supabase.from('accommodation_rooms').delete().in('id', removed);
           if (error) throw error;
         }
+        const campos = (r) => ({ name: r.name, beds: r.beds, room_type: r.room_type, price_per_night: r.price_per_night, price_supplement: r.price_supplement, sort_order: r.sort_order });
         for (const r of rows.filter(x => x.id)) {
-          const { error } = await supabase.from('accommodation_rooms')
-            .update({ name: r.name, beds: r.beds, room_type: r.room_type, price_supplement: r.price_supplement, sort_order: r.sort_order }).eq('id', r.id);
+          const { error } = await supabase.from('accommodation_rooms').update(campos(r)).eq('id', r.id);
           if (error) throw error;
         }
-        const fresh = rows.filter(x => !x.id).map(r => ({ accommodation_id: accId, name: r.name, beds: r.beds, room_type: r.room_type, price_supplement: r.price_supplement, sort_order: r.sort_order }));
+        const fresh = rows.filter(x => !x.id).map(r => ({ accommodation_id: accId, ...campos(r) }));
         if (fresh.length) {
           const { error } = await supabase.from('accommodation_rooms').insert(fresh);
           if (error) throw error;

@@ -560,3 +560,18 @@
 .sc-room-select { width: 100%; padding: 0.8rem 0.9rem; border: 1.5px solid var(--sc-line); border-radius: 14px; font: inherit; font-size: 0.9rem; background: #fff; color: var(--sc-ink); }
 .sc-room-select:focus { outline: none; border-color: var(--sc-ink); }
 .sc-room-hint { font-size: 0.82rem; color: var(--sc-muted); margin: 0.45rem 0 0.2rem; min-height: 1em; }
+
+/* ---------- Waya Surf Camp (todo el año) ---------- */
+.sc-wsc-promo { padding: clamp(2rem, 4vw, 3rem) 0 0; }
+.sc-wsc-card {
+  display: grid; grid-template-columns: 1fr auto; grid-template-areas: "k cta" "t cta" "x cta"; align-items: center; gap: .3rem 2rem;
+  padding: clamp(1.4rem, 3vw, 2rem) clamp(1.4rem, 3vw, 2.2rem); border-radius: 22px; background: var(--sc-ink); color: #fff; text-decoration: none;
+}
+.sc-wsc-kicker { grid-area: k; font-family: 'Outfit', sans-serif; font-size: .75rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--sc-yellow); }
+.sc-wsc-title { grid-area: t; font-family: 'Outfit', sans-serif; font-size: clamp(1.5rem, 3vw, 2.1rem); font-weight: 800; letter-spacing: -.02em; }
+.sc-wsc-text { grid-area: x; color: rgba(255,255,255,.75); max-width: 56ch; }
+.sc-wsc-cta { grid-area: cta; white-space: nowrap; }
+@media (max-width: 720px) {
+  .sc-wsc-card { grid-template-columns: 1fr; grid-template-areas: "k" "t" "x" "cta"; }
+  .sc-wsc-cta { justify-self: start; margin-top: .8rem; }
+}
