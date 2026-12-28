@@ -381,6 +381,9 @@ export async function renderReservas(container) {
             <div class="rv-card" style="font-size:.85rem;color:var(--color-navy)">${esc(booking.notes)}</div>
           </div>` : ''}
 
+          <!-- Alojamiento — se rellena async (0040_alojamiento_camps) -->
+          <div id="rv-room-block"></div>
+
           <!-- Pagos registrados (se rellena async) -->
           <div id="rv-payments-block"></div>
 
@@ -409,6 +412,31 @@ export async function renderReservas(container) {
     `;
 
     document.body.appendChild(overlay);
+
+    // Alojamiento: dónde duerme (o que le falta cama), con acceso a Ocupación.
+    // Si el módulo no está instalado o el camp no tiene alojamiento, no se pinta.
+    (async () => {
+      const block = overlay.querySelector('#rv-room-block');
+      if (!block || !booking.camp_id) return;
+      const [asgRes, linkRes] = await Promise.all([
+        supabase.from('room_assignments').select('id, accommodation_rooms:room_id(name, accommodations:accommodation_id(name))').eq('booking_id', booking.id),
+        supabase.from('camp_accommodations').select('accommodation_id', { count: 'exact', head: true }).eq('camp_id', booking.camp_id),
+      ]);
+      if (asgRes.error || !linkRes.count) return;
+      const r = (asgRes.data || [])[0];
+      const occupies = ['deposit_paid', 'fully_paid'].includes(booking.status);
+      block.innerHTML = `
+        <div class="rv-card" style="display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between">
+          <div>
+            <span class="rv-field-label" style="display:block">Alojamiento</span>
+            ${r
+              ? `<strong>${esc(r.accommodation_rooms?.accommodations?.name || '')} · ${esc(r.accommodation_rooms?.name || '')}</strong>`
+              : `<span style="color:${occupies ? '#b45309' : 'var(--color-muted)'}">${occupies ? 'Sin cama asignada' : 'Se asigna al confirmar el pago'}</span>`}
+          </div>
+          <a href="#alojamientos" class="rv-room-go" style="font-size:.8rem;font-weight:600;color:var(--color-navy);text-decoration:none">${r ? 'Cambiar habitación' : 'Asignar habitación'} →</a>
+        </div>`;
+      block.querySelector('.rv-room-go').addEventListener('click', () => { window.__alojCampId = booking.camp_id; closeFicha(); });
+    })();
 
     // Close handlers
     overlay.querySelector('#rv-ficha-close-btn').addEventListener('click', closeFicha);

@@ -1,6 +1,7 @@
 /* ============================================================
    Surf Camps Section — Full content management with tabs
    ============================================================ */
+import { supabase } from '/lib/supabase.js';
 import { showToast } from '../modules/ui.js';
 import { resizeImage, uploadAll } from '../modules/images.js';
 import {
@@ -270,6 +271,7 @@ export async function renderCamps(container) {
       ]},
       { group: 'CONFIGURACION', items: [
         { id: 'precios', label: 'Precios / Plazas', icon: iconMoney },
+        { id: 'alojamiento', label: 'Alojamiento', icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 4l9 6.5"/><path d="M5 9.5V20h14V9.5"/><path d="M9 20v-6h6v6"/></svg>' },
         { id: 'ajustes', label: 'Ajustes', icon: iconSettings },
       ]},
     ];
@@ -422,6 +424,7 @@ export async function renderCamps(container) {
       case 'precios': return tabPrecios(c);
       case 'idiomas': return tabIdiomas(c);
       case 'ajustes': return tabAjustes(c);
+      case 'alojamiento': return `<h3 class="act-detail-section-title">Alojamiento</h3><div id="sc-aloj" class="act-form-card"><p style="color:var(--color-muted)">Cargando…</p></div>`;
       default: return '';
     }
   }
@@ -711,7 +714,55 @@ export async function renderCamps(container) {
     bindTabEvents(c);
   }
 
+  // Pestaña Alojamiento: qué alojamientos ofrece el camp. Cada casilla se guarda
+  // al momento (como en Alojamiento → Ocupación); el botón Guardar no hace falta.
+  async function loadCampAccommodations(c) {
+    const box = container.querySelector('#sc-aloj');
+    if (!box) return;
+    const [aRes, lRes, avRes] = await Promise.all([
+      supabase.from('accommodations').select('id, name, kind, active, accommodation_rooms(beds, active)').order('sort_order').order('name'),
+      supabase.from('camp_accommodations').select('accommodation_id').eq('camp_id', c.id),
+      supabase.rpc('camp_room_availability', { p_camp_id: c.id }),
+    ]);
+    if (aRes.error || lRes.error) {
+      const e = aRes.error || lRes.error;
+      box.innerHTML = /schema cache|does not exist|could not find/i.test(e.message || '')
+        ? '<p>Falta instalar el módulo de alojamiento (ejecuta <code>supabase/migrations/0040_alojamiento_camps.sql</code> en Supabase).</p>'
+        : `<p>Error: ${esc(e.message)}</p>`;
+      return;
+    }
+    const linked = new Set((lRes.data || []).map(r => r.accommodation_id));
+    const free = {}, taken = {};
+    (avRes.data || []).forEach(r => { free[r.accommodation_id] = (free[r.accommodation_id] || 0) + r.free; taken[r.accommodation_id] = (taken[r.accommodation_id] || 0) + r.taken; });
+    const accs = (aRes.data || []).filter(a => a.active || linked.has(a.id));
+    box.innerHTML = accs.length ? `
+      <p style="font-size:.85rem;color:var(--color-muted);margin:0 0 12px">Marca dónde puede dormir la gente de este camp. Al reservar, el cliente elige entre las habitaciones de estos alojamientos.</p>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        ${accs.map(a => {
+          const beds = (a.accommodation_rooms || []).filter(r => r.active).reduce((s, r) => s + r.beds, 0);
+          return `<label style="display:flex;align-items:center;gap:10px;padding:10px 14px;border:1px solid var(--color-line);border-radius:10px;cursor:pointer;background:${linked.has(a.id) ? 'var(--color-sand)' : '#fff'}">
+            <input type="checkbox" class="sc-aloj-cb" value="${a.id}" ${linked.has(a.id) ? 'checked' : ''} style="width:18px;height:18px">
+            <span style="flex:1"><strong>${esc(a.name)}</strong><br><small style="color:var(--color-muted)">${beds} camas${linked.has(a.id) ? ` · ${taken[a.id] || 0} ocupadas · ${free[a.id] || 0} libres` : ''}</small></span>
+          </label>`;
+        }).join('')}
+      </div>
+      <a href="#alojamientos" class="sc-aloj-go" style="display:inline-block;margin-top:14px;font-size:.85rem;font-weight:600;color:var(--color-navy)">Ver quién duerme dónde →</a>`
+      : '<p>No hay alojamientos creados. Créalos en <a href="#alojamientos">Alojamiento</a> y vuelve aquí para asignarlos a este camp.</p>';
+
+    box.querySelectorAll('.sc-aloj-cb').forEach(cb => cb.addEventListener('change', async () => {
+      cb.disabled = true;
+      const res = cb.checked
+        ? await supabase.from('camp_accommodations').insert({ camp_id: c.id, accommodation_id: cb.value })
+        : await supabase.from('camp_accommodations').delete().eq('camp_id', c.id).eq('accommodation_id', cb.value);
+      if (res.error) { showToast('Error: ' + res.error.message, 'error'); cb.checked = !cb.checked; cb.disabled = false; return; }
+      showToast(cb.checked ? 'Alojamiento añadido al camp' : 'Alojamiento quitado del camp', 'success');
+      loadCampAccommodations(c);
+    }));
+    box.querySelector('.sc-aloj-go')?.addEventListener('click', () => { window.__alojCampId = c.id; });
+  }
+
   function bindTabEvents(c) {
+    if (activeTab === 'alojamiento') loadCampAccommodations(c);
     /* General — preview en vivo del slug desde título + fechas */
     if (activeTab === 'general') {
       const slugEl = container.querySelector('#f-slug');

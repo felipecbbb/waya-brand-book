@@ -24,6 +24,8 @@ import { renderEquipo } from './sections/equipo.js';
 import { renderControlHorario } from './sections/control-horario.js';
 import { renderPapelera } from './sections/papelera.js';
 import { renderNoticias } from './sections/noticias.js';
+import { renderAlojamientos } from './sections/alojamientos.js';
+import { renderListaEspera } from './sections/lista-espera.js';
 
 // DOM refs
 const loginView = document.getElementById('login-view');
@@ -73,6 +75,8 @@ register('equipo', renderEquipo);
 register('control-horario', renderControlHorario);
 register('papelera', renderPapelera);
 register('noticias', renderNoticias);
+register('alojamientos', renderAlojamientos);
+register('lista-espera', renderListaEspera);
 
 // ---- Login form ----
 loginForm.addEventListener('submit', async (e) => {

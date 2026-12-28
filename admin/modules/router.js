@@ -14,6 +14,8 @@ export const sectionTitles = {
   reservas: 'Reservas Camps',
   actividades: 'Actividades',
   camps: 'Surf Camps',
+  alojamientos: 'Alojamiento',
+  'lista-espera': 'Lista de Espera',
   calendario: 'Calendario Clases',
   material: 'Material',
   productos: 'Productos',
