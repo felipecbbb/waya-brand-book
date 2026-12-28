@@ -258,7 +258,7 @@ body { counter-reset: waya-sec; }
    4. BONO RESIDENTES — la ÚNICA banda amarilla (declaración)
    ============================================================ */
 .bono-v2 { padding: clamp(3rem, 6vw, 5rem) 0 !important; }
-.bono-v2-header { max-width: 760px; margin-bottom: 2rem !important; }
+.bono-v2-header { max-width: 760px; margin: 0 auto 2rem !important; text-align: center; }
 .bono-v2-title {
   font-family: 'Outfit', sans-serif !important;
   font-size: clamp(2.5rem, 5.5vw, 4.2rem) !important;

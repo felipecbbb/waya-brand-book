@@ -91,3 +91,12 @@
 .fr .cp-contract-text { max-height: 320px; }
 .fr-send { width: 100%; margin-top: 18px; }
 .fr-done { text-align: center; }
+
+/* Selector de idioma de la ficha por enlace (ficha.html) */
+.fr-langs { display: flex; gap: 6px; justify-content: flex-end; margin: 0 0 14px; flex-wrap: wrap; }
+.fr-lang {
+  font: 600 .85rem/1 'Inter', sans-serif; padding: .55rem .9rem; border-radius: 50px;
+  border: 1.5px solid #e2e2e2; background: #fff; color: #1a1a1a; cursor: pointer;
+}
+.fr-lang:hover { border-color: #1a1a1a; }
+.fr-lang.is-active { background: #FDD802; border-color: #FDD802; }

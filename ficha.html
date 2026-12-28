@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ficha de reserva | Waya Surf School</title>
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="icon" type="image/png" href="images/favicon-waya.png">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700;800;900&family=Inter:wght@300;400;500;600&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="css/styles.css">
+    <link rel="stylesheet" href="css/i18n.css">
+    <link rel="stylesheet" href="css/pago.css">
+    <link rel="stylesheet" href="css/reservas.css">
+</head>
+
+<body>
+    <div id="header-placeholder"></div>
+
+    <section class="pago-wrap" style="align-items:flex-start">
+        <!-- Formulario + contrato por enlace (lib/ficha-publica.js) -->
+        <div class="pago-ficha" id="ficha-reserva" style="width:100%;margin-top:0"></div>
+    </section>
+
+    <div id="footer-placeholder"></div>
+
+    <script src="js/translations.js"></script>
+    <script src="js/i18n.js"></script>
+    <script type="module" src="/lib/supabase-global.js"></script>
+    <script src="js/components.js"></script>
+    <script type="module" src="/lib/ficha-publica.js"></script>
+</body>
+
+</html>

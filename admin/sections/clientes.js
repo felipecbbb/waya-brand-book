@@ -353,6 +353,7 @@ export async function renderClientes(container) {
                placeholder="Buscar por nombre…" value="${searchTerm}" />
         <button class="btn red" id="new-client-btn">+ Nuevo Cliente</button>
         <button class="btn" id="merge-clients-btn" style="background:#1a1a1a;color:#fff;border:0">Fusionar duplicados</button>
+        <button class="btn ghost" id="ficha-link-btn" title="Enlace del formulario + contrato para mandar por WhatsApp">Enlace de ficha</button>
       </div>
       <div class="cli-filters">
         ${filterBtn('', 'Todos', '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>')}
@@ -433,6 +434,7 @@ export async function renderClientes(container) {
 
     // New client
     container.querySelector('#new-client-btn').addEventListener('click', () => openNewClientModal());
+    container.querySelector('#ficha-link-btn')?.addEventListener('click', () => openFichaLinkModal());
     container.querySelector('#merge-clients-btn')?.addEventListener('click', () => openMergeModal());
 
     // Family member tag click → open client detail then member ficha
@@ -769,6 +771,74 @@ export async function renderClientes(container) {
     });
   }
 
+  // ===================== ENLACE DE FICHA (WhatsApp) =====================
+  // Formulario + contrato sin cuenta ni pago (ficha.html → ficha-publica.php):
+  // al enviarlo, el cliente se crea o se completa aquí, en Clientes.
+  function openFichaLinkModal() {
+    const base = `${location.origin}/ficha.html`;
+    const url = (l) => l === 'es' ? base : `${base}?lang=${l}`;
+    const msg = {
+      es: 'Hola! Para tu clase de surf con Waya, rellena tu ficha y firma el contrato aquí (solo la primera vez): ',
+      en: 'Hi! For your surf lesson with Waya, please fill in your form and sign the contract here (only the first time): ',
+      de: 'Hallo! Für deinen Surfkurs bei Waya fülle bitte hier dein Formular aus und unterschreibe den Vertrag (nur beim ersten Mal): ',
+    };
+    const fila = (l, nombre) => `
+      <div class="act-form-card" style="margin-bottom:10px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+          <div><strong>${nombre}</strong><br><code style="font-size:12px;color:#666">${esc(url(l))}</code></div>
+          <div style="display:flex;gap:6px">
+            <button type="button" class="btn ghost" data-copy="${l}">Copiar</button>
+            <a class="btn red" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg[l] + url(l))}">WhatsApp</a>
+          </div>
+        </div>
+      </div>`;
+    openModal('Enlace de ficha y contrato', `
+      <p style="margin:0 0 14px;color:#555">Mándalo cuando reserves a mano. El cliente rellena el formulario y firma el contrato sin crearse cuenta ni pagar.
+      Al enviarlo aparece en <strong>Clientes</strong> (si no existía, se crea con sus datos) y te llega una copia a info@.
+      Si luego compra en la web, solo tendrá que firmar.</p>
+      ${fila('es', 'Español')}${fila('en', 'English')}${fila('de', 'Deutsch')}`);
+    document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(url(b.dataset.copy)); showToast('Enlace copiado', 'success'); }
+      catch { showToast(url(b.dataset.copy), 'info'); }
+    }));
+  }
+
+  async function loadFichaTab(c) {
+    const body = container.querySelector('#sec-ficha-body');
+    if (!body) return;
+    let ficha = null;
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const res = await fetch('/ficha-cliente.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token || ''}` },
+        body: JSON.stringify({ id: c.id }),
+      });
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(out.error || `Error ${res.status}`);
+      ficha = out.ficha;
+    } catch (err) {
+      body.innerHTML = `<div class="act-form-card"><p style="color:var(--color-muted)">No se pudo cargar la ficha (${esc(err.message)}).</p></div>`;
+      return;
+    }
+    if (!ficha) {
+      body.innerHTML = `<div class="act-form-card"><p style="color:var(--color-muted);margin:0">Todavía no ha rellenado la ficha ni firmado el contrato.
+        Mándale el <a href="#" id="cli-ficha-link">enlace de ficha</a> por WhatsApp.</p></div>`;
+      body.querySelector('#cli-ficha-link')?.addEventListener('click', (e) => { e.preventDefault(); openFichaLinkModal(); });
+      return;
+    }
+    const origen = { enlace: 'por enlace', reserva: 'al reservar en la web' }[ficha.origen] || '';
+    const firmas = (ficha.firmas || []).slice().reverse();
+    const filas = (ficha.respuestas || []).map(([p, r]) => `
+      <tr><td style="padding:6px 10px 6px 0;color:#666;vertical-align:top">${esc(p)}</td><td style="padding:6px 0;font-weight:600">${esc(r)}</td></tr>`).join('');
+    body.innerHTML = `
+      <div class="act-form-card">
+        <p style="margin:0 0 10px">✅ Ficha entregada ${origen} el <strong>${formatDate(ficha.fecha)}</strong> · contrato v${esc(ficha.version || '')}
+          · ${firmas.length} firma${firmas.length === 1 ? '' : 's'}${firmas[0] ? ` (última: ${formatDate(firmas[0].fecha)})` : ''}</p>
+        <table style="width:100%;border-collapse:collapse;font-size:14px">${filas}</table>
+      </div>`;
+  }
+
   // ===================== DETAIL VIEW =====================
   async function renderDetail() {
     const c = selectedClient;
@@ -792,6 +862,7 @@ export async function renderClientes(container) {
       { id: 'pagos', label: 'Resumen de pagos', title: 'Resumen de pagos', icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>' },
       { id: 'familia', label: 'Familia / Reserva conjunta', title: 'Familia · Reserva conjunta', icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>' },
       { id: 'datos', label: 'Datos personales', title: null, icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>' },
+      { id: 'ficha', label: 'Ficha y contrato', title: 'Ficha de reserva y contrato', icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M9 15l2 2 4-4"/></svg>' },
       { id: 'camps', label: 'Surf Camps', title: 'Surf Camps', icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>' },
       { id: 'alquileres', label: 'Alquiler material', title: 'Alquiler de material', icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a4 4 0 00-8 0v2"/></svg>' },
       { id: 'pedidos', label: 'Pedidos tienda', title: 'Pedidos tienda', icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 002 1.61h9.72a2 2 0 002-1.61L23 6H6"/></svg>' },
@@ -904,6 +975,7 @@ export async function renderClientes(container) {
     loadReservasTab(c);
     loadAlquileresTab(c);
     loadPedidosTab(c);
+    loadFichaTab(c);
     setupScrollSpy();
   }
 
